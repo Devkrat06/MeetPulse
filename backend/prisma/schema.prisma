@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Meeting {
+  id              String   @id @default(uuid())
+  url             String
+  title           String?
+  status          String   @default("pending") // pending|recording|processing|completed|failed
+  startedAt       DateTime?
+  endedAt         DateTime?
+  duration        Int?     // seconds
+  audioPath       String?
+  videoPath       String?  // path to MP4
+  thumbnailPath   String?
+  transcript      String?
+  summary         String?
+  highlights      String?  // JSON: important topics + major discussions
+  videoAnalysis   String?  // JSON: Gemini visual analysis
+  chatHistory     String?  // JSON: extracted chat messages from bot
+  botChatLog      String?  // JSON: messages sent by bot
+  events          MeetingEvent[]
+  participants    Participant[]
+  chatMessages    ChatMessage[]
+  analytics       MeetingAnalytics?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Participant {
+  id              String   @id @default(uuid())
+  meetingId       String
+  meeting         Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  firstName       String
+  lastName        String?
+  email           String?
+  duration        Int?     // seconds (from attendance report or calculated)
+  timeJoined      String?  // "3:12 PM"
+  timeExited      String?  // "3:33 PM"
+  source          String   @default("bot") // "bot" | "attendance_report"
+  events          MeetingEvent[]
+  createdAt       DateTime @default(now())
+
+  @@unique([meetingId, email])
+}
+
+model MeetingEvent {
+  id              String   @id @default(uuid())
+  meetingId       String
+  meeting         Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  participantId   String?
+  participant     Participant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  type            String   // JOIN | LEAVE | CHAT | SPEAKING
+  content         String?
+  timestamp       DateTime @default(now())
+}
+
+model ChatMessage {
+  id              String   @id @default(uuid())
+  meetingId       String
+  meeting         Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  sender          String
+  content         String
+  timestamp       DateTime @default(now())
+}
+
+model MeetingAnalytics {
+  id              String   @id @default(uuid())
+  meetingId       String   @unique
+  meeting         Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  totalDuration   Int      // seconds
+  participantCount Int
+  avgDuration     Float
+  longestSession  String   // participant name
+  topicHighlights String?  // JSON: extracted topics
+  keyDecisions    String?  // JSON: decisions made
+  actionItems     String?  // JSON: action items
+  createdAt       DateTime @default(now())
+}
+
+model GmailWatchState {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  historyId       String
+  lastChecked     DateTime
+  accessToken     String?
+  refreshToken    String
+}
+
+model User {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  name            String?
+  googleId        String?  @unique
+  accessToken     String?
+  refreshToken    String?
+  tokenExpiry     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
